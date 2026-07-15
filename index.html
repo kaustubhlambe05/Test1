@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Optimal Timetable Scheduler</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- Local SheetJS library for offline support -->
+    <script src="xlsx.full.min.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Top Navigation Header -->
+        <header class="app-header">
+            <div class="header-logo">
+                <span class="logo-icon">📅</span>
+                <h1>SchedulerPro</h1>
+            </div>
+            <button id="howToUseBtn" class="btn btn-secondary">
+                <span class="icon">ℹ️</span> How to Use
+            </button>
+        </header>
+
+        <!-- Main Workspace -->
+        <main class="app-main">
+            <!-- Sidebar: Parameters & Configuration -->
+            <aside class="app-sidebar">
+                <div class="card">
+                    <h2>Configuration</h2>
+                    <hr>
+                    
+                    <div class="input-group">
+                        <label for="startDate">
+                            Start Date
+                            <span class="info-icon" data-tooltip="The first day of the planning and scheduling horizon. Format: YYYY-MM-DD. E.g., 2026-08-01.">ⓘ</span>
+                        </label>
+                        <input type="date" id="startDate" name="startDate" required>
+                    </div>
+
+                    <div class="input-group">
+                        <label for="endDate">
+                            End Date
+                            <span class="info-icon" data-tooltip="The last day of the planning and scheduling horizon. Format: YYYY-MM-DD. E.g., 2026-08-31.">ⓘ</span>
+                        </label>
+                        <input type="date" id="endDate" name="endDate" required>
+                    </div>
+
+                    <div class="input-group">
+                        <label>
+                            Default Weekly Absent Days
+                            <span class="info-icon" data-tooltip="Select the days of the week that should be automatically treated as absent for all resources.">ⓘ</span>
+                        </label>
+                        <div class="checkbox-group">
+                            <label><input type="checkbox" name="defaultAbsent" value="0" checked> Sunday</label>
+                            <label><input type="checkbox" name="defaultAbsent" value="1"> Monday</label>
+                            <label><input type="checkbox" name="defaultAbsent" value="2"> Tuesday</label>
+                            <label><input type="checkbox" name="defaultAbsent" value="3"> Wednesday</label>
+                            <label><input type="checkbox" name="defaultAbsent" value="4"> Thursday</label>
+                            <label><input type="checkbox" name="defaultAbsent" value="5"> Friday</label>
+                            <label><input type="checkbox" name="defaultAbsent" value="6" checked> Saturday</label>
+                        </div>
+                    </div>
+
+                    <div class="input-group">
+                        <label for="dailyHours">
+                            Daily Shift Duration (Hours)
+                            <span class="info-icon" data-tooltip="Number of work hours represented by one day's assignment. Standard: 8 hours.">ⓘ</span>
+                        </label>
+                        <input type="number" id="dailyHours" value="8" min="1" max="24">
+                    </div>
+
+                    <div class="input-group">
+                        <label for="minDeptHours">
+                            Min Hours / Dept
+                            <span class="info-icon" data-tooltip="Minimum total work hours that must be scheduled for each department over the entire period.">ⓘ</span>
+                        </label>
+                        <input type="number" id="minDeptHours" value="20" min="0">
+                    </div>
+
+                    <div class="input-group">
+                        <label for="minResourceDays">
+                            Min Days / Resource per Dept
+                            <span class="info-icon" data-tooltip="Minimum calendar days a resource should be scheduled to a specific department if mapped.">ⓘ</span>
+                        </label>
+                        <input type="number" id="minResourceDays" value="2" min="0">
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Dashboard Body -->
+            <section class="app-dashboard">
+                <!-- Action Cards -->
+                <div class="dashboard-grid">
+                    <!-- Data Template / Upload Card -->
+                    <div class="card upload-card">
+                        <h3>1. Load Resource Sheet</h3>
+                        <p class="card-desc">Download the template, fill in resource mappings, maximum allowed hours, and specific vacation dates, then upload it below.</p>
+                        
+                        <div class="action-buttons">
+                            <button id="downloadTemplateBtn" class="btn btn-secondary">
+                                📥 Download Template
+                            </button>
+                            <label for="excelUpload" class="btn btn-primary btn-upload">
+                                📤 Upload File
+                                <input type="file" id="excelUpload" accept=".xlsx, .xls" style="display: none;">
+                            </label>
+                        </div>
+                        <div id="uploadStatus" class="upload-status">No file uploaded yet.</div>
+                    </div>
+
+                    <!-- Generate Card -->
+                    <div class="card run-card">
+                        <h3>2. Run Scheduler Engine</h3>
+                        <p class="card-desc">Execute the schedule optimization. The engine will satisfy all constraints or generate a fallback option with minimal violations.</p>
+                        <button id="generateScheduleBtn" class="btn btn-success btn-large" disabled>
+                            ⚡ Optimize & Generate Schedule
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Notifications & Errors -->
+                <div id="errorBox" class="alert alert-error" style="display: none;"></div>
+                <div id="violationBox" class="alert alert-warning" style="display: none;">
+                    <h4>⚠️ Constraints Relaxed (Schedule Generated with Violations)</h4>
+                    <ul id="violationList"></ul>
+                </div>
+                <div id="successBox" class="alert alert-success" style="display: none;">
+                    <h4>✅ Optimal Schedule Generated Successfully!</h4>
+                    <p>All constraints were successfully met. You can preview the schedule grid below and download the final sheets.</p>
+                </div>
+
+                <!-- Schedule Output Preview -->
+                <div class="card output-card" id="outputCard" style="display: none;">
+                    <div class="card-header">
+                        <h3>Generated Schedule Grid</h3>
+                        <button id="exportExcelBtn" class="btn btn-primary">
+                            💾 Export Final Schedule
+                        </button>
+                    </div>
+                    <div class="table-container">
+                        <table id="scheduleTable">
+                            <thead>
+                                <!-- Dynamic headers will be generated here -->
+                            </thead>
+                            <tbody>
+                                <!-- Dynamic rows will be generated here -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- How to Use Modal -->
+    <div id="howToUseModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn">&times;</span>
+            <h2>How to Use SchedulerPro</h2>
+            <hr>
+            <ol>
+                <li><strong>Configure global constraints</strong> in the left sidebar: set your date range, default weekly off-days, daily shift hours, and min department coverage.</li>
+                <li>Click <strong>Download Template</strong> to download a pre-formatted Excel template.</li>
+                <li>Fill out the Excel template:
+                    <ul>
+                        <li><code>Resource_Name</code>: Name of the employee/doctor.</li>
+                        <li><code>Department_Mapped</code>: The department they can serve.</li>
+                        <li><code>Max_Hours_Allowed</code>: Maximum hours they can work during the planning period.</li>
+                        <li><code>Dates_Absent</code>: Specific dates (DD/MM/YYYY comma-separated) they are unavailable.</li>
+                    </ul>
+                </li>
+                <li>Click <strong>Upload File</strong> to load your completed inputs. The system will validate all formatting automatically.</li>
+                <li>Click the <strong>Optimize & Generate Schedule</strong> button to start scheduling.</li>
+                <li>Review any highlighted violations, preview the calendar grid, and click <strong>Export Final Schedule</strong> to download the full planner sheet!</li>
+            </ol>
+        </div>
+    </div>
+
+    <!-- Application Script Files -->
+    <script src="scheduler.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
